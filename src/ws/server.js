@@ -27,12 +27,26 @@ export function attachWebsocketServer(server) {
     })
 
     wss.on("connection", (socket) => {
+        socket.isAlive = true;
+        socket.on('pong', () => { socket.isAlive = true; });
+
         // Send an initial message to confirm the connection is established
         sendJson(socket, { type: "Welcome" })
 
         // Handle the errors to prevent the server from crashing on bad disconnects
         socket.on("error", console.error)
     })
+
+    const interval = setInterval(() => {
+        wss.clients.forEach((ws) => {
+            if (ws.isAlive === false) return ws.terminate();
+
+            ws.isAlive = false;
+            ws.ping();
+        })
+    }, 30000);
+
+    wss.on('close', () => clearInterval(interval));
 
     function broadcastMatchCreated(match) {
         broadcastToAll(wss, { type: "match_created", data: match })
