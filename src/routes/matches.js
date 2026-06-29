@@ -57,13 +57,17 @@ matchRouter.post('/', async (req, res) => {
             status: getMatchStatus(startTime, endTime)
         }).returning();
 
-        if (res.app.locals.broadcastMatchCreated) {
-            res.app.locals.broadcastMatchCreated(event)
-        }
-
         res.status(201).json({
             data: event
         });
+
+        try {
+            if (res.app.locals.broadcastMatchCreated) {
+                res.app.locals.broadcastMatchCreated(event)
+            }
+        } catch (err) {
+            console.error('Failed to broadcast match created event:', err);
+        }
     } catch (e) {
         res.status(500).json({
             error: 'Failed to create match.',
