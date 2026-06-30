@@ -27,27 +27,41 @@ export function attachWebsocketServer(server) {
         maxPayload: 1024 * 1024, // (1MB) max size allowed for a single message payload in bytes
     })
 
-    wss.on("connection", async (socket, request) => {
-        if (wsArcjet) {
-          try {
-            const decision = await wsArcjet.protect(request);
+    server.on('upgrade', async (req, socket, head) => {
+        const { pathname } = new URL(req.url, `http://${req.headers.host}`);
 
-            if (decision.isDenied()) {
-              const code = decision.reason.isRateLimit() ? 1013 : 1008;
-              const reason = decision.reason.isRateLimit()
-                ? "Rate limit exceeded"
-                : "Access denied";
-
-              socket.close(code, reason);
-              return;
-            }
-          } catch (e) {
-            console.log("WS connecton error");
-            socket.close(1011, "Server security error");
+        if (pathname !== '/ws') {
             return;
-          }
         }
 
+        if (wsArcjet) {
+            try {
+                const decision = await wsArcjet.protect(req);
+
+                if (decision.isDenied()) {
+                    if (decision.reason.isRateLimit()) {
+                        socket.write('HTTP/1.1 429 Too Many Requests\r\n\r\n');
+                    } else {
+                        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+                    }
+                    socket.destroy();
+                    return;
+                }
+            } catch (e) {
+                console.error('WS upgrade protection error', e);
+                socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n');
+                socket.destroy();
+                return;
+            }
+        }
+
+        wss.handleUpgrade(req, socket, head, (ws) => {
+            wss.emit('connection', ws, req);
+        });
+    });
+
+
+    wss.on("connection", async (socket, req) => {
         socket.isAlive = true;
         socket.on('pong', () => { socket.isAlive = true; });
 

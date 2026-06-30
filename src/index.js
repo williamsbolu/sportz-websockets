@@ -16,10 +16,10 @@ app.get('/', (req, res) => {
   res.send('Hello from the Express server!');
 });
 
+app.use(securityMiddleware())
 
 app.use('/matches', matchRouter);
 
-app.use(securityMiddleware())
 
 // Initializing the websocket server
 const { broadcastMatchCreated } = attachWebsocketServer(server)
