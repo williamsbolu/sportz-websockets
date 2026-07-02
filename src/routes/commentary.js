@@ -60,8 +60,12 @@ commentaryRouter.post('/', async (req, res) => {
             ...bodyResult.data,
         }).returning();
 
-        if (res.app.locals.broadcastCommentary) {
-            res.app.locals.broadcastCommentary(result.matchId, result);
+        try {
+            if (res.app.locals.broadcastCommentary) {
+                res.app.locals.broadcastCommentary(result.matchId, result);
+            }
+        } catch (broadcastError) {
+            console.error('Failed to broadcast commentary event:', broadcastError);
         }
 
         res.status(201).json({ data: result });
